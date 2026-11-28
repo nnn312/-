@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Які випити ліки від болю?</title>
+  <style>
+    :root { font-family: Arial, sans-serif; color: #202124; background: #f4f5f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    body.dark { color: #eee; background: #17191d; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .app { max-width: 1100px; min-height: 100vh; margin: auto; background: white; display:grid; grid-template-columns:250px minmax(0,1fr); grid-template-rows:auto 1fr auto; }
+    .dark .app { background: #22252a; }
+    header { grid-column:1/-1; padding: 14px 18px; border-bottom: 1px solid #ddd; display:flex; align-items:center; gap:12px; }
+    header h1 { margin:0; font-size:18px; flex:1; }
+    .icon { border:1px solid #ccc; background:transparent; color:inherit; border-radius:8px; padding:8px 10px; }
+    main { grid-column:2; grid-row:2; padding:18px; min-width:0; min-height:70vh; position:relative; }
+    .sidebar { grid-column:1; grid-row:2/4; border-right:1px solid #ddd; padding:14px; min-height:0; display:flex; flex-direction:column; gap:10px; }
+    .sidebar h2 { font-size:16px; margin:4px 0; }
+    .chat-list { overflow-y:auto; min-height:100px; flex:1; display:flex; flex-direction:column; gap:6px; }
+    .chat-item { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+    .chat-item.active { border-color:#1769aa; background:#e9f3ff; }
+    .dark .chat-item.active { background:#24466b; }
+    .chat-item.pinned::before { content:'📌 '; }
+    #chatMenu { position:fixed; z-index:10; display:none; min-width:190px; padding:5px; background:white; border:1px solid #bbb; border-radius:8px; box-shadow:0 5px 18px #0003; }
+    .dark #chatMenu { background:#292c31; }
+    #chatMenu button { display:block; width:100%; text-align:left; border:0; background:transparent; color:inherit; padding:9px; border-radius:5px; }
+    #chatMenu button:hover { background:#e9f3ff; }
+    .confirm-backdrop { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:16px; background:#0006; }
+    .confirm-backdrop[hidden] { display:none; }
+    .confirm-box { width:min(340px,100%); padding:18px; border:1px solid #bbb; border-radius:10px; background:white; color:#202124; box-shadow:0 10px 30px #0004; }
+    .dark .confirm-box { background:#292c31; color:#eee; }
+    .confirm-box h3 { margin:0 0 8px; }
+    .confirm-box p { margin:0 0 16px; }
+    .confirm-actions { display:flex; justify-content:flex-end; gap:8px; }
+    .view { position:absolute; inset:18px; overflow-y:auto; opacity:0; transform:translateY(8px); transition:opacity .24s ease, transform .24s ease; pointer-events:none; }
+    .view[hidden] { display:none !important; }
+    .view.active { display:block; opacity:1; transform:translateY(0); pointer-events:auto; }
+    .view.leaving { display:block; opacity:0; transform:translateY(-5px); pointer-events:none; }
+    .hint { color:#666; font-size:14px; line-height:1.5; }
+    .dark .hint { color:#bbb; }
+    #messages { display:flex; flex-direction:column; gap:12px; margin:20px 0; }
+    .msg { border-radius:12px; background:#f0f1f3; padding:12px 14px; max-width:88%; white-space:pre-wrap; line-height:1.45; }
+    .msg.user { align-self:flex-end; background:#dcecff; }
+    .dark .msg { background:#34383f; }
+    .dark .msg.user { background:#24466b; }
+    .composer { grid-column:2; grid-row:3; display:flex; gap:8px; padding:14px 18px; border-top:1px solid #ddd; }
+    .composer[hidden] { display:none; }
+    textarea, input[type=text], input[type=tel], input[type=email] { width:100%; padding:11px; border:1px solid #bbb; border-radius:8px; background:transparent; color:inherit; }
+    textarea { resize:vertical; min-height:48px; }
+    .primary { border:0; border-radius:8px; background:#1769aa; color:white; padding:10px 15px; }
+    .secondary { border:1px solid #aaa; border-radius:8px; background:transparent; color:inherit; padding:9px 12px; }
+    .row { display:flex; align-items:center; gap:10px; margin:12px 0; flex-wrap:wrap; }
+    .card { border:1px solid #ddd; border-radius:10px; padding:16px; margin:12px 0; }
+    .avatar { width:56px; height:56px; border-radius:50%; object-fit:cover; background:#eee; }
+    #avatar { cursor:zoom-in; }
+    .avatar-preview-img { max-width:min(80vw,520px); max-height:75vh; object-fit:contain; border-radius:12px; background:#fff; }
+    .feedback { display:flex; gap:8px; margin-top:10px; }
+    .feedback button { background:transparent; border:1px solid #aaa; border-radius:7px; padding:6px 10px; color:inherit; }
+    .ticket { text-align:left; width:100%; color:inherit; }
+    .tabs { display:flex; justify-content:space-around; gap:8px; padding:10px; border-top:1px solid #ddd; background:inherit; }
+    .tabs button { flex:1; }
+    #toast { position:fixed; z-index:40; top:18px; left:50%; transform:translate(-50%,-12px); opacity:0; background:#222; color:#fff; padding:12px 16px; border-radius:10px; box-shadow:0 6px 22px #0003; display:none; flex-direction:column; align-items:center; gap:10px; transition:opacity .24s ease,transform .24s ease; text-align:center; max-width:min(440px,calc(100vw - 28px)); }
+    #toast.visible { opacity:1; transform:translate(-50%,0); }
+    #toastRegister { border:1px solid #ffffffaa; color:white; background:transparent; border-radius:7px; padding:7px 12px; }
+    @media(max-width:640px) { .app { grid-template-columns:155px minmax(0,1fr); } header { padding:10px; gap:6px; } header h1 { font-size:14px; } .sidebar { padding:8px; } main { padding:10px; } .view { inset:10px; } .composer { padding:8px; flex-direction:column; } .composer textarea { min-height:42px; } .icon { padding:7px; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Які випити ліки від болю?</h1>
+      <button class="icon" id="chatTop" title="Чат" aria-label="Чат">💬</button>
+      <button class="icon" id="supportTop" title="Звернутися до підтримки" aria-label="Звернутися до підтримки">☎</button>
+      <button class="icon" id="profileTop" title="Кабінет" aria-label="Кабінет">👤</button>
+    </header>
+    <main>
+      <section id="chatView" class="view">
+        <p class="hint">Опишіть, що і як давно болить. Не вказуйте зайвих особистих даних. Це тестова версія: відповіді демонстраційні й не замінюють консультацію лікаря.</p>
+        <div id="messages"></div>
+      </section>
+      <section id="profileView" class="view" hidden>
+        <h2>Кабінет</h2>
+        <div class="card">
+          <div class="row"><img id="avatar" class="avatar" alt="Аватар"><div><strong id="nameLabel">Гість</strong><div id="emailLabel" class="hint">Електронна пошта не вказана</div><div id="phoneLabel" class="hint">Телефон не вказаний</div></div></div>
+          <div class="row"><button class="secondary" id="changeName">Змінити ім’я</button><button class="secondary" id="changePhone">Змінити номер телефону</button><button class="secondary" id="changeAvatar">Змінити аватар</button><input id="avatarFile" type="file" accept="image/*" hidden></div>
+        </div>
+        <div class="card"><button class="secondary" id="settingsBtn">Налаштування</button> <button class="secondary" id="donateBtn">Підтримати розробника</button></div>
+        <div class="card">
+          <div class="row"><button class="secondary" id="googleLogin">Увійти за допомогою Google</button><button class="primary" id="registerBtn">Зареєструватися</button><button class="secondary" id="changeEmail">Змінити електронну пошту</button></div>
+          <div id="registrationFields" hidden>
+            <label for="registrationName">Ім’я</label><input id="registrationName" type="text" placeholder="Ваше ім’я">
+            <label for="registrationPhone">Номер телефону</label><input id="registrationPhone" type="tel" placeholder="+380…">
+            <label for="registrationEmail">Електронна пошта Gmail</label><input id="registrationEmail" type="email" placeholder="name@gmail.com">
+            <div class="row"><button class="primary" id="saveRegistration">Зберегти профіль</button><button class="secondary" id="cancelRegistration">Скасувати</button></div>
+          </div>
+        </div>
+      </section>
+      <section id="settingsView" class="view" hidden>
+        <h2>Налаштування</h2>
+        <div class="card"><label><input type="radio" name="theme" value="light"> Світла тема</label><br><label><input type="radio" name="theme" value="dark"> Темна тема</label></div>
+        <div class="card"><label>Номер телефону</label><div class="row"><span id="settingsPhoneLabel" class="hint"></span><button class="primary" id="settingsChangePhone">Змінити номер телефону</button></div></div>
+        <button class="secondary" id="backProfile">До кабінету</button>
+      </section>
+      <section id="supportView" class="view" hidden>
+        <h2>Технічна підтримка</h2>
+        <p class="hint">Ваші заявки зберігаються в цьому браузері. Відкрийте заявку, щоб переглянути її статус і відповідь.</p>
+        <button class="primary" id="newTicket">Створити нову заявку</button>
+        <div id="ticketList"></div>
+      </section>
+      <section id="ticketFormView" class="view" hidden>
+        <h2>Нова заявка</h2>
+        <p class="hint">Можна створити нову заявку, навіть якщо на інші ще не відповіли.</p>
+        <textarea id="supportText" placeholder="Ваше повідомлення"></textarea>
+        <div class="row"><button class="primary" id="sendSupport">Створити заявку</button><button class="secondary" id="supportBack">До заявок</button></div>
+      </section>
+      <section id="ticketDetailView" class="view" hidden>
+        <h2 id="ticketTitle">Заявка</h2>
+        <div class="card"><strong>Ваше повідомлення</strong><p id="ticketBody"></p></div>
+        <div class="card"><strong>Статус</strong><p id="ticketStatus"></p></div>
+        <div class="card"><strong>Відповідь технічної підтримки</strong><p id="ticketReply" class="hint"></p></div>
+        <div class="row"><button class="secondary" id="backTickets">До списку заявок</button><button class="secondary" id="mockReply">Додати тестову відповідь</button></div>
+      </section>
+      <section id="sharedView" class="view" hidden>
+        <h2 id="sharedTitle">Спільний чат</h2>
+        <p class="hint">Перегляд спільної копії чату. Повідомлення не можна змінювати.</p>
+        <div id="sharedMessages"></div>
+        <button class="secondary" id="closeShared">До застосунку</button>
+      </section>
+    </main>
+    <aside class="sidebar">
+      <button class="primary" id="newChat">＋ Новий чат</button>
+      <h2>Збережені чати</h2>
+      <input id="chatSearch" type="text" placeholder="Пошук чатів…" aria-label="Пошук чатів">
+      <div id="chatList" class="chat-list"></div>
+    </aside>
+    <form id="composer" class="composer"><textarea id="question" placeholder="Напишіть, що вас турбує…" aria-label="Повідомлення"></textarea><button class="primary" type="submit">Надіслати</button></form>
+  </div>
+  <div id="toast" role="status"><span id="toastMessage"></span><button id="toastRegister" hidden>Зареєструватися</button></div>
+  <div id="chatMenu" role="menu"><button id="pinChatAction">Закріпити</button><button id="shareChatAction">Поділитися</button><button id="deleteChatAction">Видалити чат</button></div>
+  <div id="deleteConfirm" class="confirm-backdrop" hidden><div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"><h3 id="confirmTitle">Видалити чат?</h3><p>Цю дію не можна скасувати.</p><div class="confirm-actions"><button class="secondary" id="cancelDelete">Скасувати</button><button class="primary" id="confirmDelete">Видалити</button></div></div></div>
+  <div id="editOverlay" class="confirm-backdrop" hidden><div class="confirm-box" role="dialog" aria-modal="true" aria-labelledby="editTitle"><h3 id="editTitle"></h3><input id="editInput"><div class="confirm-actions"><button class="secondary" id="cancelEdit">Скасувати</button><button class="primary" id="saveEdit">Зберегти</button></div></div></div>
+  <div id="avatarOverlay" class="confirm-backdrop" hidden><div class="confirm-box" role="dialog" aria-modal="true" aria-label="Перегляд аватара"><img id="avatarLarge" class="avatar-preview-img" alt="Збільшений аватар"><div class="confirm-actions"><button class="secondary" id="closeAvatar">Закрити</button></div></div></div>
+  <script>
+    const $ = id => document.getElementById(id);
+    const get = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+    let profile = get('pain_profile', {name:'Гість', email:'', phone:'', avatar:''});
+    let chats = get('pain_chats', []), activeChatId = Number(localStorage.getItem('pain_active_chat')) || null, messages = [];
+    if (!chats.length) { const legacy=get('pain_messages',[]); if(legacy.length){const oldId=Date.now()-1;chats.push({id:oldId,title:legacy.find(m=>m.role==='user')?.text?.slice(0,42)||'Збережений чат',messages:legacy,updatedAt:new Date().toISOString()});} }
+    const previous=chats.find(c=>c.id===activeChatId);
+    if(previous && previous.messages.length) messages=previous.messages;
+    activeChatId=Date.now(); messages=[]; localStorage.setItem('pain_active_chat',String(activeChatId)); localStorage.setItem('pain_chats',JSON.stringify(chats));
+    const views = ['chatView','profileView','settingsView','supportView','ticketFormView','ticketDetailView','sharedView'];
+    let activeViewId=null, viewTimer=null;
+    function show(id) {
+      $('composer').hidden=id!=='chatView';
+      if(!activeViewId){activeViewId=id;views.forEach(v=>{const el=$(v);el.hidden=v!==id;el.classList.toggle('active',v===id);});return;}
+      if(activeViewId===id)return;
+      if(viewTimer)clearTimeout(viewTimer);
+      views.forEach(v=>{if(v!==activeViewId&&v!==id){$(v).hidden=true;$(v).classList.remove('active','leaving');}});
+      const previous=$(activeViewId), next=$(id);
+      previous.classList.remove('active');previous.classList.add('leaving');
+      next.hidden=false;next.classList.remove('leaving');void next.offsetWidth;next.classList.add('active');
+      activeViewId=id;
+      viewTimer=setTimeout(()=>{if(activeViewId===id){previous.hidden=true;previous.classList.remove('leaving');}},250);
+    }
+    let toastTimer=null;
+    function toast(s,showRegister=false) { const box=$('toast');$('toastMessage').textContent=s;$('toastRegister').hidden=!showRegister;box.style.display='flex';requestAnimationFrame(()=>box.classList.add('visible'));if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(()=>{box.classList.remove('visible');setTimeout(()=>{if(!box.classList.contains('visible'))box.style.display='none';},250);},showRegister?6000:2800); }
+    function saveProfile() { localStorage.setItem('pain_profile', JSON.stringify(profile)); }
+    function gmailValid(email) { return /^[^\s@]+@gmail\.com$/i.test(email||''); }
+    function profileIssue() { if(!profile.name?.trim()||profile.name.trim()==='Гість')return 'Помилка, спочатку заповніть свій профіль: введіть ім’я';if(!profile.phone?.trim())return 'Помилка, спочатку заповніть свій профіль: введіть номер телефону';if(!profile.email?.trim())return 'Помилка, спочатку заповніть свій профіль: введіть пошту';if(!gmailValid(profile.email.trim()))return 'Помилка, введіть пошту Gmail, що закінчується на @gmail.com';return ''; }
+    function profileComplete() { return !profileIssue(); }
+    function requireProfile() { if(profileComplete())return true;toast(profileIssue(),true);return false; }
+    function replyTo(q) {
+      const s=q.toLowerCase(), variants={
+        head:[
+          'Якщо ви дорослий і це звичний головний біль, можна розглянути парацетамол: для таблеток 500 мг типова доза — 1–2 таблетки за прийом, інтервал щонайменше 4 години, максимум 8 таблеток за 24 години. Не поєднуйте з іншими засобами, що містять парацетамол. Якщо ваша вага менша за 50 кг, є хвороби печінки/нирок, регулярне вживання алкоголю або сумніви — спершу запитайте лікаря чи фармацевта. Перевірте інструкцію саме до вашого препарату. Раптовий дуже сильний біль, травма, порушення мовлення/зору чи слабкість — привід негайно телефонувати 103/112.',
+          'Дорослим при головному болю іноді допомагає парацетамол: таблетки 500 мг — зазвичай 1–2 за раз, не частіше ніж раз на 4 години, максимум 8 таблеток на добу. Перевірте протипоказання та інструкцію; не дублюйте парацетамол із засобів від застуди. Якщо приймаєте інші ліки або не впевнені, чи можна вам його приймати, запитайте фармацевта. Скільки триває біль і чи є температура, нудота або незвичні симптоми?'
+        ],
+        tooth:[
+          'При зубному болю дорослим іноді допомагає парацетамол: таблетки 500 мг — зазвичай 1–2 за прийом, інтервал щонайменше 4 години, максимум 8 таблеток на добу. Не приймайте його разом з іншими засобами, що містять парацетамол; при хворобах печінки/нирок, вазі меншій за 50 кг або сумнівах уточніть дозу у фахівця. Зубний біль варто показати стоматологу, особливо за наявності набряку чи температури.',
+          'Поки чекаєте на стоматолога, можна розглянути безрецептурне знеболювальне, якщо воно вам підходить. Дорослим зазвичай приймають парацетамол 500–1000 мг за раз з інтервалом щонайменше 4 години, але не більше 4 г за 24 години; дотримуйтеся інструкції на упаковці. За набряку обличчя, температури, труднощів із ковтанням чи диханням потрібна невідкладна допомога.'
+        ],
+        muscle:[
+          'При м’язовому болю дорослим іноді підходить ібупрофен, якщо немає протипоказань: таблетки 200 мг зазвичай приймають по 1–2 за раз, до 3 разів на добу з інтервалом щонайменше 4 години, бажано з їжею; максимум 6 таблеток по 200 мг на добу. Не приймайте при виразці шлунка, хворобах нирок/серця, реакції на аспірин чи ібупрофен, вагітності або разом з іншими НПЗП (наприклад, напроксеном). За сумнівів запитайте фармацевта. Де саме болить і чи була травма?',
+          'При болю в м’язах дорослим іноді застосовують ібупрофен: таблетки 200 мг — 1–2 за прийом, не більше 3 прийомів на добу, з їжею та за інструкцією. Уникайте його при виразці, хворобах нирок/серця, вагітності, алергії на НПЗП або прийомі препаратів для розрідження крові без консультації лікаря. Уточніть, де болить і чи була травма.'
+        ]
+      };
+      const pick=a=>a[Math.floor(Math.random()*a.length)];
+      if (/груд|дих|задиш|непритом|судом|кровотеч|інсульт|онім|сильн.*біль/.test(s)) return 'Якщо біль сильний або раптовий, є утруднене дихання, непритомність, кровотеча, слабкість чи оніміння — негайно телефонуйте 103 або 112. Не чекайте відповіді в чаті й не намагайтеся заглушити небезпечні симптоми таблетками.';
+      if (/дит|ребен|ребён|доч|сын|років|лет/.test(s)) return 'Для дітей не можна підбирати дозу за дорослою схемою: вона залежить від віку, ваги й форми препарату. Не давайте дорослі таблетки без перевірки інструкції. Зверніться до педіатра чи фармацевта; за утрудненого дихання, втрати свідомості або різкого погіршення — телефонуйте 103/112.';
+      if (/голов/.test(s)) return pick(variants.head);
+      if (/зуб|зубн/.test(s)) return pick(variants.tooth);
+      if (/м'яз|мышц|спин|суглоб|сустав|розтяг|растян/.test(s)) return pick(variants.muscle);
+      if (/живот|живіт|шлунк/.test(s)) return 'При болю в животі краще не обирати знеболювальне за листуванням: воно може приховати важливі симптоми, а причини бувають різними. Відпочивайте та пийте воду невеликими ковтками. За сильного або наростаючого болю, крові, повторного блювання, високої температури чи вагітності зверніться по невідкладну допомогу. Де саме болить і як давно?';
+      return 'Вибачте, я не зрозумів ваш запит. Будь ласка, поясніть, що саме болить, як давно та чи є інші симптоми.';
+    }
+    function saveChats() { localStorage.setItem('pain_chats',JSON.stringify(chats)); }
+    function saveActiveChat() {
+      if(!messages.length)return;
+      const first=messages.find(m=>m.role==='user')?.text||'Чат';
+      const title=first.length>42?first.slice(0,42)+'…':first;
+      const existing=chats.find(c=>c.id===activeChatId);
+      const record={id:activeChatId,title,messages,updatedAt:new Date().toISOString()};
+      if(existing)Object.assign(existing,record);else chats.push(record);
+      chats.sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)); saveChats(); renderChatList();
+    }
+    function renderChatList() {
+      const term=$('chatSearch').value.trim().toLowerCase(), box=$('chatList');box.replaceChildren();
+      const filtered=chats.filter(c=>c.title.toLowerCase().includes(term)).sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||new Date(b.updatedAt)-new Date(a.updatedAt));
+      if(!filtered.length){const empty=document.createElement('div');empty.className='hint';empty.textContent=term?'Нічого не знайдено.':'Збережених чатів поки немає.';box.append(empty);return;}
+      filtered.forEach(c=>{const b=document.createElement('button');b.className='secondary chat-item'+(c.id===activeChatId?' active':'')+(c.pinned?' pinned':'');b.title=c.title;b.textContent=c.title;b.onclick=()=>{activeChatId=c.id;messages=c.messages;localStorage.setItem('pain_active_chat',String(activeChatId));render();};b.oncontextmenu=e=>{e.preventDefault();openChatMenu(e.clientX,e.clientY,c.id);};box.append(b);});
+    }
+    let contextChatId=null;
+    function openChatMenu(x,y,id){contextChatId=id;const menu=$('chatMenu');menu.style.left=Math.min(x,window.innerWidth-200)+'px';menu.style.top=Math.min(y,window.innerHeight-150)+'px';menu.style.display='block';const c=chats.find(v=>v.id===id);$('pinChatAction').textContent=c?.pinned?'Відкріпити':'Закріпити';}
+    function hideChatMenu(){ $('chatMenu').style.display='none'; }
+    function addFeedback(d) { const f=document.createElement('div');f.className='feedback';f.innerHTML='<span class="hint">Відповідь допомогла?</span>';['Так','Ні'].forEach(label=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(label==='Ні'){$('supportText').value='Відповідь у чаті не допомогла. ';show('ticketFormView');}else toast('Дякуємо за відгук!');};f.append(b);});d.append(f); }
+    function typeText(node,text) { return new Promise(resolve=>{let i=0;setTimeout(function tick(){if(i>=text.length){resolve();return;}node.appendData(text[i++]);setTimeout(tick,20);},320);}); }
+    function render(animateLast=false) {
+      $('messages').replaceChildren();
+      messages.forEach((m,i)=>{ const d=document.createElement('div'); d.className='msg '+(m.role==='user'?'user':''); $('messages').append(d);
+        if(animateLast&&m.role==='assistant'&&i===messages.length-1){const node=document.createTextNode('');d.append(node);typeText(node,m.text).then(()=>addFeedback(d));}
+        else{d.textContent=m.text;if(m.role==='assistant'&&i===messages.length-1)addFeedback(d);}
+      });
+      renderChatList();
+    }
+    $('composer').onsubmit=e=>{e.preventDefault();const q=$('question').value.trim();if(!q)return;if(!requireProfile())return;messages.push({role:'user',text:q},{role:'assistant',text:replyTo(q)});$('question').value='';saveActiveChat();render(true);window.scrollTo(0,document.body.scrollHeight);};
+    $('newChat').onclick=()=>{activeChatId=Date.now();messages=[];localStorage.setItem('pain_active_chat',String(activeChatId));render();show('chatView');$('question').focus();};
+    $('chatSearch').oninput=renderChatList;
+    $('pinChatAction').onclick=()=>{const c=chats.find(v=>v.id===contextChatId);if(c){c.pinned=!c.pinned;saveChats();renderChatList();}hideChatMenu();};
+    $('deleteChatAction').onclick=()=>{hideChatMenu();$('deleteConfirm').hidden=false;};
+    $('cancelDelete').onclick=()=>{$('deleteConfirm').hidden=true;};
+    $('deleteConfirm').onclick=e=>{if(e.target===$('deleteConfirm'))$('deleteConfirm').hidden=true;};
+    $('confirmDelete').onclick=()=>{chats=chats.filter(c=>c.id!==contextChatId);if(activeChatId===contextChatId){activeChatId=Date.now();messages=[];localStorage.setItem('pain_active_chat',String(activeChatId));}saveChats();render();$('deleteConfirm').hidden=true;};
+    $('shareChatAction').onclick=async()=>{const c=chats.find(v=>v.id===contextChatId);hideChatMenu();if(!c)return;const url=new URL(location.href);url.hash='share='+encodeURIComponent(JSON.stringify({title:c.title,messages:c.messages}));try{await navigator.clipboard.writeText(url.toString());toast('Посилання скопійовано');}catch{prompt('Скопіюйте посилання на чат:',url.toString());}};
+    document.addEventListener('click',e=>{if(!$('chatMenu').contains(e.target))hideChatMenu();});
+    function openSharedFromHash(){if(!location.hash.startsWith('#share='))return;try{const data=JSON.parse(decodeURIComponent(location.hash.slice(7)));if(!data||!Array.isArray(data.messages))return;$('sharedTitle').textContent=data.title||'Спільний чат';const box=$('sharedMessages');box.replaceChildren();data.messages.forEach(m=>{const d=document.createElement('div');d.className='msg '+(m.role==='user'?'user':'');d.textContent=m.text;box.append(d);});show('sharedView');}catch{toast('Не вдалося відкрити посилання на чат');}}
+    $('closeShared').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);show('chatView');};
+    const defaultAvatar='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="56" height="56"%3E%3Crect width="100%25" height="100%25" fill="%23ddd"/%3E%3Ctext x="50%25" y="58%25" text-anchor="middle" font-size="28"%3E%F0%9F%91%A4%3C/text%3E%3C/svg%3E';
+    function updateProfileView(){ $('nameLabel').textContent=profile.name;$('emailLabel').textContent=profile.email||'Електронна пошта не вказана';$('phoneLabel').textContent=profile.phone||'Телефон не вказаний';$('settingsPhoneLabel').textContent=profile.phone||'Телефон не вказаний';$('avatar').src=profile.avatar||defaultAvatar;const complete=profileComplete();$('registerBtn').hidden=complete;$('googleLogin').hidden=complete;$('changeEmail').hidden=!complete; }
+    $('profileTop').onclick=()=>{updateProfileView();show('profileView');};
+    function tickets() { return get('pain_tickets',[]); }
+    function renderTickets() { const box=$('ticketList');box.replaceChildren();const all=tickets().slice().reverse();if(!all.length){box.innerHTML='<p class="hint">Заявок поки немає.</p>';return;}all.forEach(t=>{const b=document.createElement('button');b.className='card ticket';b.innerHTML='';const title=document.createElement('strong');title.textContent='Заявка №'+t.id;const sub=document.createElement('div');sub.className='hint';sub.textContent=(t.reply?'Є відповідь':'Очікує відповіді')+' · '+new Date(t.createdAt).toLocaleString('uk-UA');b.append(title,sub);b.onclick=()=>openTicket(t.id);box.append(b);}); }
+    function openTicket(id) { const t=tickets().find(x=>x.id===id);if(!t)return;$('ticketTitle').textContent='Заявка №'+t.id;$('ticketBody').textContent=t.text;$('ticketStatus').textContent=t.reply?'Отримано відповідь':'Очікує відповіді технічної підтримки';$('ticketReply').textContent=t.reply||'Відповіді ще немає.';$('mockReply').dataset.id=id;$('mockReply').hidden=!!t.reply;show('ticketDetailView'); }
+    $('supportTop').onclick=()=>{renderTickets();show('supportView');};$('newTicket').onclick=()=>{$('supportText').value='';show('ticketFormView');};$('supportBack').onclick=()=>show('supportView');$('settingsBtn').onclick=()=>{updateProfileView();document.querySelector(`input[name=theme][value="${document.body.classList.contains('dark')?'dark':'light'}"]`).checked=true;show('settingsView');};$('backProfile').onclick=()=>show('profileView');$('backTickets').onclick=()=>{renderTickets();show('supportView');};
+    $('chatTop').onclick=()=>show('chatView');
+    let editingField='';
+    function openEdit(field){editingField=field;const config={name:['Зміна імені','text','Введіть своє ім’я',profile.name==='Гість'?'':profile.name],phone:['Зміна номера телефону','tel','Введіть свій номер телефону',profile.phone||''],email:['Зміна електронної пошти','email','Введіть свою пошту Gmail',profile.email||'']}[field];$('editTitle').textContent=config[0];$('editInput').type=config[1];$('editInput').placeholder=config[2];$('editInput').value=config[3];$('editOverlay').hidden=false;setTimeout(()=>$('editInput').focus(),0);}
+    function saveEditedField(){const value=$('editInput').value.trim();if(editingField==='name'&&!value){toast('Введіть ім’я');return;}if(editingField==='phone'&&!value){toast('Введіть номер телефону');return;}if(editingField==='email'&&!value){toast('Введіть електронну пошту');return;}if(editingField==='email'&&!gmailValid(value)){toast('Введіть пошту Gmail, що закінчується на @gmail.com');return;}if(editingField==='name')profile.name=value;if(editingField==='phone')profile.phone=value;if(editingField==='email')profile.email=value;saveProfile();updateProfileView();$('editOverlay').hidden=true;toast('Зміни збережено');}
+    $('changeName').onclick=()=>openEdit('name');$('changePhone').onclick=()=>openEdit('phone');$('changeEmail').onclick=()=>openEdit('email');$('settingsChangePhone').onclick=()=>openEdit('phone');$('saveEdit').onclick=saveEditedField;$('cancelEdit').onclick=()=>{$('editOverlay').hidden=true;};$('editOverlay').onclick=e=>{if(e.target===$('editOverlay'))$('editOverlay').hidden=true;};
+    $('registerBtn').onclick=()=>{$('registrationFields').hidden=false;$('registrationName').value=profile.name==='Гість'?'':profile.name;$('registrationEmail').value=profile.email||'';$('registrationPhone').value=profile.phone||'';};
+    $('cancelRegistration').onclick=()=>{$('registrationFields').hidden=true;};
+    $('saveRegistration').onclick=()=>{const name=$('registrationName').value.trim(),phone=$('registrationPhone').value.trim(),email=$('registrationEmail').value.trim();if(!name){toast('Введіть ім’я');return;}if(!phone){toast('Введіть номер телефону');return;}if(!email){toast('Введіть електронну пошту');return;}if(!gmailValid(email)){toast('Введіть пошту Gmail, що закінчується на @gmail.com');return;}profile.name=name;profile.email=email;profile.phone=phone;saveProfile();updateProfileView();$('registrationFields').hidden=true;toast('Профіль збережено');};
+    $('toastRegister').onclick=()=>{const box=$('toast');box.classList.remove('visible');box.style.display='none';$('profileTop').click();$('registrationFields').hidden=false;$('registrationName').value=profile.name==='Гість'?'':profile.name;$('registrationEmail').value=profile.email||'';$('registrationPhone').value=profile.phone||'';};
+    $('googleLogin').onclick=()=>toast('Вхід через Google буде доступний після підключення сервера');
+    $('changeAvatar').onclick=()=> $('avatarFile').click();$('avatarFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{profile.avatar=r.result;saveProfile();$('avatar').src=profile.avatar;};r.readAsDataURL(f);};
+    $('avatar').onclick=()=>{$('avatarLarge').src=profile.avatar||$('avatar').src;$('avatarOverlay').hidden=false;};$('closeAvatar').onclick=()=>{$('avatarOverlay').hidden=true;};$('avatarOverlay').onclick=e=>{if(e.target===$('avatarOverlay'))$('avatarOverlay').hidden=true;};
+    document.querySelectorAll('input[name=theme]').forEach(x=>x.onchange=()=>{document.body.classList.toggle('dark',x.value==='dark');localStorage.setItem('pain_theme',x.value);});
+    $('sendSupport').onclick=()=>{const text=$('supportText').value.trim();if(!text){toast('Напишіть повідомлення');return;}if(!requireProfile())return;const all=tickets();const id=Date.now();all.push({id,text,reply:'',createdAt:new Date().toISOString()});localStorage.setItem('pain_tickets',JSON.stringify(all));$('supportText').value='';renderTickets();toast('Заявку збережено');show('supportView');};
+    $('mockReply').onclick=()=>{const id=Number($('mockReply').dataset.id);const answer=prompt('Тестовий режим: введіть відповідь технічної підтримки');if(!answer?.trim())return;const all=tickets();const ticket=all.find(x=>x.id===id);if(ticket){ticket.reply=answer.trim();localStorage.setItem('pain_tickets',JSON.stringify(all));openTicket(id);}};
+    $('donateBtn').onclick=()=>toast('Дякуємо за бажання підтримати розробника!');
+    const theme=localStorage.getItem('pain_theme');document.body.classList.toggle('dark',theme==='dark');render();show('chatView');openSharedFromHash();
+  </script>
+</body>
+</html>
